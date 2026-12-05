@@ -48,6 +48,11 @@
       background: radial-gradient(circle at 50% 25%, #0c1530 0%, #04060e 76%);
     }
 
+    #game-wrap.hide-cursor,
+    #game-wrap.hide-cursor canvas {
+      cursor: none !important;
+    }
+
     canvas {
       display: block;
       width: 100%;
@@ -127,7 +132,7 @@
     }
 
     /* =========================================================================
-       OVERLAY SCREENS (SQUAD LOBBY, PAUSE, WAVE CLEAR, GAME OVER)
+       OVERLAY SCREENS (SQUAD LOBBY, PAUSE, WAVE CLEAR SHOP, GAME OVER)
        ========================================================================= */
     .overlay {
       position: absolute;
@@ -137,7 +142,7 @@
       align-items: center;
       justify-content: center;
       padding: 12px;
-      background: rgba(3, 5, 12, 0.82);
+      background: rgba(3, 5, 12, 0.84);
       backdrop-filter: blur(4px);
     }
 
@@ -187,8 +192,8 @@
 
     .menu-row.focused {
       border-color: var(--amber);
-      background: rgba(255, 184, 0, 0.09);
-      box-shadow: 0 0 18px rgba(255, 184, 0, 0.28);
+      background: rgba(255, 184, 0, 0.11);
+      box-shadow: 0 0 18px rgba(255, 184, 0, 0.3);
     }
 
     .row-label {
@@ -405,28 +410,108 @@
 
     .stat-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
       gap: 8px;
-      margin: 14px 0;
+      margin: 10px 0;
     }
 
     .stat-card {
-      padding: 9px;
+      padding: 7px;
       border-radius: 8px;
       border: 1px solid var(--border-dim);
       background: rgba(8, 16, 36, 0.85);
     }
 
     .stat-card .k {
-      font-size: 10.5px;
+      font-size: 10px;
       color: var(--text-dim);
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
 
     .stat-card .v {
-      font-size: 18px;
+      font-size: 16px;
       font-weight: bold;
       color: var(--p1);
+    }
+
+    /* Inter-Wave Tactical Build & Repair Menu */
+    .shop-scrap-banner {
+      display: inline-block;
+      padding: 6px 16px;
+      margin: 4px 0 10px;
+      border-radius: 999px;
+      border: 1.5px solid var(--amber);
+      background: rgba(255, 184, 0, 0.14);
+      color: var(--amber);
+      font-size: clamp(14px, 1.8vw, 18px);
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-shadow: 0 0 10px rgba(255, 184, 0, 0.6);
+    }
+
+    .shop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 6px 0;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(0, 245, 255, 0.26);
+      background: rgba(8, 16, 36, 0.82);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.12s ease;
+    }
+
+    .shop-row:hover {
+      border-color: var(--p1);
+      background: rgba(0, 245, 255, 0.1);
+    }
+
+    .shop-row.focused {
+      border-color: var(--amber);
+      background: rgba(255, 184, 0, 0.14);
+      box-shadow: 0 0 16px rgba(255, 184, 0, 0.35);
+      transform: scale(1.01);
+    }
+
+    .shop-row.disabled {
+      opacity: 0.45;
+    }
+
+    .shop-item-main {
+      flex: 1;
+    }
+
+    .shop-item-title {
+      font-weight: 900;
+      font-size: clamp(12px, 1.35vw, 14.5px);
+      color: var(--text-main);
+      letter-spacing: 0.8px;
+    }
+
+    .shop-item-status {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .shop-item-cost {
+      font-weight: 900;
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--amber);
+      color: var(--amber);
+      background: rgba(255, 184, 0, 0.12);
+      white-space: nowrap;
+    }
+
+    .shop-row.disabled .shop-item-cost {
+      border-color: rgba(132, 165, 189, 0.35);
+      color: var(--text-dim);
+      background: transparent;
     }
   </style>
 </head>
@@ -439,7 +524,8 @@
     <div id="hud">
       <div class="hud-group" id="hudPlayers"></div>
       <div class="hud-group">
-        <span class="hud-pill" id="hudScrap" style="color:var(--amber);border-color:rgba(255,184,0,0.45);display:none;">SCRAP: 0</span>
+        <span class="hud-pill" id="hudScrap" style="color:var(--amber);border-color:rgba(255,184,0,0.45);">SCRAP: 0</span>
+        <span class="hud-pill" id="hudDrone" style="color:var(--p1);border-color:rgba(0,245,255,0.45);">DRONE: 10/10</span>
         <span class="hud-pill" id="hudWave" style="color:var(--p1);">WAVE 01</span>
         <span class="hud-pill" id="hudCities" style="color:var(--p2);border-color:rgba(57,255,20,0.45);">CITIES: 6</span>
         <button class="hud-btn" id="btnPauseHud" title="Pause / Lobby (Esc or Start)">PAUSE</button>
@@ -512,13 +598,20 @@
       </div>
     </div>
 
-    <!-- WAVE CLEAR OVERLAY -->
+    <!-- INTER-WAVE TACTICAL BUILD & REPAIR OVERLAY -->
     <div class="overlay hidden" id="waveOverlay">
-      <div class="panel" style="max-width:540px;">
-        <div class="title-main" style="font-size:26px;color:var(--p2);" id="waveClearTitle">WAVE 01 CLEARED</div>
-        <div class="title-sub">SILOS REARMING FOR NEXT ASSAULT</div>
+      <div class="panel" style="max-width:650px;">
+        <div class="title-main" style="font-size:25px;color:var(--p2);" id="waveClearTitle">WAVE 01 CLEARED</div>
+        <div class="title-sub" style="margin-bottom:6px;">COMMAND HQ — INTER-WAVE BUILD &amp; REPAIR</div>
         <div class="stat-grid" id="waveStats"></div>
-        <div class="nav-hint" id="waveCountdown">NEXT WAVE LAUNCHING...</div>
+        <div class="shop-scrap-banner" id="shopScrapDisplay">AVAILABLE SCRAP: 0</div>
+        <div id="shopItemsContainer"></div>
+        <div class="menu-row" id="shopLaunchRow" style="margin-top:10px;">
+          <button class="arcade-btn start-btn" id="btnLaunchNextWave">[ LAUNCH NEXT WAVE ]</button>
+        </div>
+        <div class="nav-hint" id="waveCountdown">
+          XBOX: ▲▼ Select Item • A / CLICK Purchase Combination • START Launch Next Wave
+        </div>
       </div>
     </div>
 
@@ -544,37 +637,41 @@
       'use strict';
 
       // =========================================================================
-      // 1. CONSTANTS & PLAYER ROLE DEFINITIONS
+      // 1. CONSTANTS, SHIP BALANCE & PLAYER ROLE DEFINITIONS
       // =========================================================================
       const PLAYER_COLORS = ['#00f5ff', '#39ff14', '#ff2a85', '#ffd700'];
       const DEADZONE = 0.15;
 
+      // Nerfed Ship Specs: Limited 10-shot magazine + slow 4.2s silo landing reload
+      const SHIP_MAX_PLASMA = 10;
+      const SHIP_RELOAD_TIME = 4.2; // Seconds landed on an intact silo for full reload
+      const SHIP_SHOT_COOLDOWN = 0.26; // Slower fire rate so ship cannot spam-clear waves
+
       const SOLO_PRESETS = [
         {
-          id: 'HYBRID',
-          label: 'HYBRID (SILOS + AIR)',
-          desc: 'Solo Twin-Stick! Left Stick flies Asteroids/Defender ship (Y swaps), Right Stick aims silos (RT fires).'
+          id: 'DRONE_COMMAND',
+          label: '1P COMMAND + AI DRONE',
+          desc: 'Command the 3 missile batteries while an autonomous Defense Drone (10 shots, lands on silos to reload) & Engineer Truck assist automatically!'
         },
         {
-          id: 'SOLO_GROUND',
-          label: 'GROUND CREW (SILOS + TRUCK)',
-          desc: 'Solo Triage! Run the 3 silos, then press Y (or Tab) anytime to hop into the Engineer Truck to weld & deploy shields.'
+          id: 'HYBRID',
+          label: '1P TWIN-STICK + AUTO TRUCK',
+          desc: 'Left Stick flies ship (10 shots; land on silos 4.2s to reload), Right Stick aims silos (RT fires), while an AI Engineer Truck repairs automatically.'
         },
         {
           id: 'CLASSIC',
-          label: 'CLASSIC SILOS',
-          desc: 'Pure Missile Command defense against ICBMs, MIRVs, UFO saucers, splitting asteroids, and rare comets.'
+          label: '1P CLASSIC SILOS',
+          desc: 'Pure Missile Command defense with automated ground scrap salvage and inter-wave build & repair upgrades.'
         }
       ];
 
       const SQUAD_ROLES = [
         { id: 'COMMANDER', label: 'MISSILE COMMANDER', short: 'Runs 3 ground silos (Max 2)', tag: 'SILOS' },
-        { id: 'ASTEROIDS', label: 'ASTEROIDS SHIP', short: '360° vector fighter + Hyperspace/Shield', tag: 'ASTEROIDS' },
-        { id: 'DEFENDER', label: 'DEFENDER SHIP', short: 'Fast sweeper + Laser + Smart Bombs', tag: 'DEFENDER' },
+        { id: 'ASTEROIDS', label: 'ASTEROIDS SHIP', short: '360° fighter (10 shots, land on silo to reload)', tag: 'ASTEROIDS' },
+        { id: 'DEFENDER', label: 'DEFENDER SHIP', short: 'Fast sweeper (10 charges, land on silo to reload)', tag: 'DEFENDER' },
         { id: 'TRUCK', label: 'ENGINEER TRUCK', short: 'Scrap, Welding (2x Co-Op!), Shields', tag: 'TRUCK' }
       ];
 
-      // Default squad lineup for 2, 3, or 4 players
       const DEFAULT_SQUAD_ROLES = ['COMMANDER', 'TRUCK', 'ASTEROIDS', 'DEFENDER'];
 
       // =========================================================================
@@ -585,6 +682,7 @@
           this.ctx = null;
           this.unlocked = false;
           this.lastWeldSound = 0;
+          this.lastReloadTick = 0;
         }
 
         unlock() {
@@ -657,6 +755,11 @@
         }
         playEmpty() {
           this.tone('square', 140, 95, 0.08, 0.05);
+        }
+        playReloadTick(timeNow) {
+          if (timeNow - this.lastReloadTick < 0.35) return;
+          this.lastReloadTick = timeNow;
+          this.tone('sine', 520, 740, 0.07, 0.035);
         }
         playFlak(power = 1) {
           this.noise('lowpass', 760 * power, 90, 0.32 * power, 0.12 * Math.min(1.2, power));
@@ -900,6 +1003,7 @@
       // =========================================================================
       // 4. DOM REFERENCES & CORE GAME STATE
       // =========================================================================
+      const gameWrap = document.getElementById('game-wrap');
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d');
       const input = new InputManager(canvas);
@@ -907,6 +1011,7 @@
       const ui = {
         hudPlayers: document.getElementById('hudPlayers'),
         hudScrap: document.getElementById('hudScrap'),
+        hudDrone: document.getElementById('hudDrone'),
         hudWave: document.getElementById('hudWave'),
         hudCities: document.getElementById('hudCities'),
         btnPauseHud: document.getElementById('btnPauseHud'),
@@ -929,6 +1034,10 @@
         btnReturnTitle: document.getElementById('btnReturnTitle'),
         waveClearTitle: document.getElementById('waveClearTitle'),
         waveStats: document.getElementById('waveStats'),
+        shopScrapDisplay: document.getElementById('shopScrapDisplay'),
+        shopItemsContainer: document.getElementById('shopItemsContainer'),
+        shopLaunchRow: document.getElementById('shopLaunchRow'),
+        btnLaunchNextWave: document.getElementById('btnLaunchNextWave'),
         waveCountdown: document.getElementById('waveCountdown'),
         gameOverStats: document.getElementById('gameOverStats'),
         btnRetry: document.getElementById('btnRetry'),
@@ -938,11 +1047,12 @@
       const game = {
         state: 'MENU', // MENU | PLAYING | PAUSED | WAVE_CLEAR | GAME_OVER
         playerCount: 1,
-        soloPreset: 'HYBRID', // HYBRID | SOLO_GROUND | CLASSIC
+        soloPreset: 'DRONE_COMMAND', // DRONE_COMMAND | HYBRID | CLASSIC
         squadRoles: [...DEFAULT_SQUAD_ROLES],
         friendlyFire: false,
         menuFocusRow: 0,
         pauseFocusIdx: 0,
+        shopFocusIdx: 0,
 
         width: 1280,
         height: 720,
@@ -958,7 +1068,6 @@
         cometTimer: 38,
         cometWarningTimer: 0,
         comet: null,
-        waveClearTimer: 0,
         smokeTimer: 0,
         shakeTime: 0,
         shakeMag: 0,
@@ -984,6 +1093,10 @@
         return Math.max(lo, Math.min(hi, v));
       }
 
+      function syncCursorVisibility() {
+        gameWrap.classList.toggle('hide-cursor', game.state === 'PLAYING');
+      }
+
       // =========================================================================
       // 5. RESPONSIVE CANVAS & STARFIELD
       // =========================================================================
@@ -1007,7 +1120,7 @@
           p.crosshair.x = clamp(p.crosshair.x * rx, 20, w - 20);
           p.crosshair.y = clamp(p.crosshair.y * ry, 44, game.groundY - 26);
           p.ship.x = clamp(p.ship.x * rx, 24, w - 24);
-          p.ship.y = clamp(p.ship.y * ry, 55, game.groundY - 50);
+          p.ship.y = clamp(p.ship.y * ry, 55, game.groundY - 20);
           p.truck.x = clamp(p.truck.x * rx, 30, w - 30);
         }
 
@@ -1043,9 +1156,6 @@
       // 6. 1-4 PLAYER SQUAD LOBBY UI & NAVIGATION
       // =========================================================================
       function getLobbyRowCount() {
-        // Row 0: Players
-        // 1P: Row 1 = Solo Preset, Row 2 = FF, Row 3 = Start (4 rows)
-        // nP: Rows 1..n = P1..Pn Roles, Row n+1 = FF, Row n+2 = Start (n + 3 rows)
         return game.playerCount === 1 ? 4 : game.playerCount + 3;
       }
 
@@ -1098,13 +1208,11 @@
       }
 
       function renderLobby() {
-        // Highlight squad size buttons
         const pBtns = ui.rowPlayers.querySelectorAll('.player-btn');
         pBtns.forEach((b) => {
           b.classList.toggle('active', Number(b.dataset.pcount) === game.playerCount);
         });
 
-        // Build dynamic middle rows
         ui.dynamicLobbyRows.innerHTML = '';
 
         if (game.playerCount === 1) {
@@ -1167,7 +1275,6 @@
           }
         }
 
-        // Friendly Fire & Start Focus
         const ffRowIdx = game.playerCount === 1 ? 2 : game.playerCount + 1;
         const startRowIdx = ffRowIdx + 1;
 
@@ -1178,26 +1285,25 @@
         ui.btnFF.textContent = 'FRIENDLY FIRE: ' + (game.friendlyFire ? 'ON' : 'OFF');
         ui.btnFF.classList.toggle('ff-on', game.friendlyFire);
 
-        // Controls preview
         if (game.playerCount === 1) {
-          if (game.soloPreset === 'HYBRID') {
+          if (game.soloPreset === 'DRONE_COMMAND') {
             ui.controlsPreview.innerHTML =
-              '<strong>XBOX 1P HYBRID:</strong> Left Stick Fly Ship • Right Stick Aim Crosshair • <span class="hl-lime">RT</span> Nearest Silo • <span class="hl-amber">A/LB</span> Ship Weapon • Y Swap Ship • X Hyperspace • B Shield/Bomb<br>' +
-              '<strong>PC:</strong> Mouse Aim/Fire Silos • WASD Fly • Space Fire • E Swap Ship • Q Hyperspace • Shift Shield/Bomb';
-          } else if (game.soloPreset === 'SOLO_GROUND') {
+              '<strong>XBOX 1P COMMAND + AI DRONE:</strong> Left Stick Aim • <span class="hl-lime">X/LB</span> Left Silo • <span class="hl-lime">A</span> Center Silo • <span class="hl-lime">B/RB</span> Right Silo • <span class="hl-amber">RT</span> Nearest Silo<br>' +
+              '<strong>AUTOMATED SUPPORT:</strong> AI Defense Drone (10 shots, lands on silos 4.2s to reload) + AI Engineer Truck auto-collects scrap &amp; welds! Between waves, spend Scrap on builds &amp; repairs.';
+          } else if (game.soloPreset === 'HYBRID') {
             ui.controlsPreview.innerHTML =
-              '<strong>XBOX 1P GROUND:</strong> <span class="hl-lime">Y</span> Hop Between Silos & Truck • Silos: Stick + X/A/B/RT • Truck: Stick Drive, <span class="hl-amber">Hold RT/A</span> Weld, <span class="hl-amber">Hold X/RB</span> Shield, B/LT Boost<br>' +
-              '<strong>PC:</strong> <span class="hl-lime">Tab</span> Switch Silos/Truck • Mouse Aim/Fire • A/D Drive • Hold Space Weld • Hold E Shield • Shift Boost';
+              '<strong>XBOX 1P TWIN-STICK:</strong> Left Stick Fly Ship (10 shots; hover/land on intact silo 4.2s to reload) • Right Stick Aim Crosshair • <span class="hl-lime">RT</span> Nearest Silo • <span class="hl-amber">A/LB</span> Ship Fire • Y Swap Ship<br>' +
+              '<strong>AUTO TRUCK + INTER-WAVE SHOP:</strong> AI Engineer Truck welds &amp; gathers scrap automatically; spend Scrap between waves.';
           } else {
             ui.controlsPreview.innerHTML =
               '<strong>XBOX 1P CLASSIC:</strong> Left Stick Aim • <span class="hl-lime">X/LB</span> Left Silo • <span class="hl-lime">A</span> Center Silo • <span class="hl-lime">B/RB</span> Right Silo • <span class="hl-amber">RT</span> Nearest Silo<br>' +
-              '<strong>PC:</strong> Mouse Aim & Click (Nearest Silo) • Keys 1 / 2 / 3 for Left / Center / Right Silo';
+              '<strong>PC:</strong> Mouse Aim &amp; Click (Nearest Silo) • Keys 1 / 2 / 3 for Left / Center / Right Silo • Spend Scrap between waves!';
           }
         } else {
           ui.controlsPreview.innerHTML =
             '<strong>SILOS:</strong> Stick Aim • X/LB Left • A Center • B/RB Right • <span class="hl-amber">RT</span> Nearest (P1 PC: Mouse + 1/2/3)<br>' +
-            '<strong>ASTEROIDS / DEFENDER:</strong> Stick Fly • RT Thrust/Boost • <span class="hl-lime">A/RB</span> Fire • X Hyperspace • B Shield / Smart Bomb<br>' +
-            '<strong>ENGINEER TRUCK:</strong> Stick Drive • B/LT Boost • <span class="hl-amber">Hold RT/A</span> Weld (2+ Trucks = 2X Speed!) • <span class="hl-amber">Hold X/RB</span> Shield (P2 PC: Arrows + J/K/L/RShift)';
+            '<strong>ASTEROIDS / DEFENDER:</strong> Stick Fly • RT Thrust/Boost • <span class="hl-lime">A/RB</span> Fire (10 shots max — land on intact silo 4.2s to reload!) • X Hyperspace • B Shield/Bomb<br>' +
+            '<strong>ENGINEER TRUCK:</strong> Stick Drive • B/LT Boost • <span class="hl-amber">Hold RT/A</span> Weld • <span class="hl-amber">Hold X/RB</span> Shield (P2 PC: Arrows + J/K/L/RShift)';
         }
       }
 
@@ -1264,6 +1370,10 @@
       });
       ui.btnResume.addEventListener('click', () => { audio.unlock(); resumeGame(); });
       ui.btnReturnTitle.addEventListener('click', () => { audio.unlock(); returnToTitle(); });
+      ui.btnLaunchNextWave.addEventListener('click', () => {
+        audio.unlock();
+        if (game.state === 'WAVE_CLEAR') startWave(game.wave + 1);
+      });
       ui.btnRetry.addEventListener('click', () => { audio.unlock(); startNewMission(); });
       ui.btnGameOverTitle.addEventListener('click', () => { audio.unlock(); returnToTitle(); });
 
@@ -1271,27 +1381,31 @@
       // 7. MISSION LIFECYCLE & MULTI-PLAYER FACTORY
       // =========================================================================
       function anyTruckInSquad() {
-        return game.players.some((p) => p.role === 'TRUCK' || p.role === 'SOLO_GROUND');
+        return game.players.some((p) => p.role === 'TRUCK' || p.autoTruck);
       }
 
-      function createPlayer(index, role) {
+      function createPlayer(index, role, options = {}) {
         const w = game.width;
         const h = game.height;
         const spreadX = w * (0.25 + (index / Math.max(1, game.playerCount - 1 || 1)) * 0.5);
+        const hasShip = role === 'ASTEROIDS' || role === 'DEFENDER' || role === 'HYBRID' || !!options.autoDrone;
+        const hasTruck = role === 'TRUCK' || !!options.autoTruck;
+
         return {
           index,
           label: 'P' + (index + 1),
           color: PLAYER_COLORS[index],
-          role, // COMMANDER | ASTEROIDS | DEFENDER | TRUCK | HYBRID | SOLO_GROUND
+          role, // COMMANDER | ASTEROIDS | DEFENDER | TRUCK | HYBRID | DRONE_COMMAND
+          autoDrone: !!options.autoDrone,
+          autoTruck: !!options.autoTruck,
           score: 0,
-          soloActiveUnit: 'SILO', // Used in SOLO_GROUND
           crosshair: {
             x: game.playerCount === 1 ? w * 0.5 : (index === 0 ? w * 0.36 : w * 0.64),
             y: h * 0.42
           },
           ship: {
             type: role === 'DEFENDER' ? 'DEFENDER' : 'ASTEROIDS',
-            alive: role === 'ASTEROIDS' || role === 'DEFENDER' || role === 'HYBRID',
+            alive: hasShip,
             respawnTimer: 0,
             invulnTimer: 1.8,
             shieldTimer: 0,
@@ -1304,11 +1418,17 @@
             facing: index % 2 === 0 ? 1 : -1,
             fireCooldown: 0,
             specialCooldown: 0,
-            smartBombs: 2,
-            thrusting: false
+            smartBombs: 1,
+            thrusting: false,
+            plasma: SHIP_MAX_PLASMA,
+            maxPlasma: SHIP_MAX_PLASMA,
+            reloadProgress: 0,
+            reloadingSilo: null,
+            aiState: 'PATROL',
+            aiTargetSiloIdx: 1
           },
           truck: {
-            alive: role === 'TRUCK' || role === 'SOLO_GROUND',
+            alive: hasTruck,
             respawnTimer: 0,
             invulnTimer: 1.8,
             x: clamp(w * (0.42 + index * 0.08), 60, w - 60),
@@ -1329,7 +1449,7 @@
       function startNewMission() {
         game.state = 'PLAYING';
         game.wave = 1;
-        game.scrap = 2 + game.playerCount; // Scaled starter scrap
+        game.scrap = 3 + game.playerCount;
 
         const siloFracs = [0.08, 0.5, 0.92];
         const cityFracs = [0.19, 0.295, 0.395, 0.605, 0.705, 0.81];
@@ -1353,11 +1473,15 @@
           weldWork: createWeldWork()
         }));
 
-        // Instantiate active squad players
         game.players = [];
         if (game.playerCount === 1) {
-          const role = game.soloPreset === 'CLASSIC' ? 'COMMANDER' : game.soloPreset;
-          game.players.push(createPlayer(0, role));
+          if (game.soloPreset === 'DRONE_COMMAND') {
+            game.players.push(createPlayer(0, 'DRONE_COMMAND', { autoDrone: true, autoTruck: true }));
+          } else if (game.soloPreset === 'HYBRID') {
+            game.players.push(createPlayer(0, 'HYBRID', { autoDrone: false, autoTruck: true }));
+          } else {
+            game.players.push(createPlayer(0, 'CLASSIC', { autoDrone: false, autoTruck: false }));
+          }
         } else {
           enforceCommanderCap();
           for (let i = 0; i < game.playerCount; i++) {
@@ -1396,37 +1520,35 @@
         game.comet = null;
         game.cometWarningTimer = 0;
 
-        // Refill standing/destroyed silos for the new wave (preserve overdrive bonus if > maxAmmo)
         for (const s of game.silos) {
-          s.alive = true;
-          s.ammo = Math.max(s.ammo, s.maxAmmo);
+          if (!s.alive) {
+            s.alive = true;
+            s.ammo = 6;
+          } else {
+            s.ammo = Math.max(s.ammo, 6);
+          }
           s.weldWork = createWeldWork();
         }
         for (const c of game.cities) {
           c.weldWork = createWeldWork();
         }
 
-        // Restock ships & revive downed units
         for (const p of game.players) {
-          if (p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID') {
-            p.ship.smartBombs = Math.min(3, p.ship.smartBombs + 1);
-            if (!p.ship.alive) {
-              p.ship.alive = true;
-              p.ship.respawnTimer = 0;
-              p.ship.invulnTimer = 1.6;
-            }
+          const hasShipRole = p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID' || p.autoDrone;
+          if (hasShipRole && p.ship.alive) {
+            p.ship.reloadProgress = 0;
+            p.ship.reloadingSilo = null;
+            p.ship.aiState = 'PATROL';
+            p.ship.invulnTimer = 1.4;
           }
-          if (p.role === 'TRUCK' || p.role === 'SOLO_GROUND') {
-            if (!p.truck.alive) {
-              p.truck.alive = true;
-              p.truck.respawnTimer = 0;
-              p.truck.x = game.width * (0.42 + p.index * 0.08);
-              p.truck.invulnTimer = 1.6;
-            }
+          if ((p.role === 'TRUCK' || p.autoTruck) && !p.truck.alive) {
+            p.truck.alive = true;
+            p.truck.respawnTimer = 0;
+            p.truck.x = game.width * (0.42 + p.index * 0.08);
+            p.truck.invulnTimer = 1.6;
           }
         }
 
-        // Smooth wave scaling based on both wave number and squad size (1-4P)
         const squadMult = 1 + (game.playerCount - 1) * 0.45;
         game.waveSpawnQueue = Math.round((12 + waveNum * 4) * squadMult);
         game.spawnTimer = 0.85;
@@ -1477,19 +1599,35 @@
           span.style.borderColor = p.color + '88';
 
           let extra = '';
-          if (p.role === 'SOLO_GROUND') {
-            extra = p.soloActiveUnit === 'TRUCK' ? ' [TRUCK]' : ' [SILOS]';
-          } else if (p.role === 'DEFENDER' || (p.role === 'HYBRID' && p.ship.type === 'DEFENDER')) {
-            extra = ` [BOMB:${p.ship.smartBombs}]`;
-          } else if (p.role === 'HYBRID') {
-            extra = ' [ASTEROIDS]';
+          if (p.role === 'DEFENDER' || (p.role === 'HYBRID' && p.ship.type === 'DEFENDER')) {
+            extra = ` [PLASMA:${p.ship.plasma}/${p.ship.maxPlasma} | BOMB:${p.ship.smartBombs}]`;
+          } else if (p.role === 'ASTEROIDS' || p.role === 'HYBRID') {
+            extra = ` [PLASMA:${p.ship.plasma}/${p.ship.maxPlasma}]`;
           }
           span.textContent = `${p.label}: ${String(p.score).padStart(6, '0')}${extra}`;
           ui.hudPlayers.appendChild(span);
         }
 
-        ui.hudScrap.style.display = anyTruckInSquad() ? 'inline-block' : 'none';
-        ui.hudScrap.textContent = 'TEAM SCRAP: ' + game.scrap;
+        ui.hudScrap.style.display = 'inline-block';
+        ui.hudScrap.textContent = 'SCRAP: ' + game.scrap;
+
+        const dronePlayer = game.players.find((p) => p.autoDrone);
+        if (dronePlayer) {
+          ui.hudDrone.style.display = 'inline-block';
+          if (!dronePlayer.ship.alive) {
+            ui.hudDrone.textContent = 'DRONE: DOWN';
+            ui.hudDrone.style.color = '#ff2a85';
+          } else if (dronePlayer.ship.reloadingSilo) {
+            ui.hudDrone.textContent = `DRONE: RELOAD ${Math.round((dronePlayer.ship.reloadProgress / SHIP_RELOAD_TIME) * 100)}%`;
+            ui.hudDrone.style.color = '#ffb800';
+          } else {
+            ui.hudDrone.textContent = `DRONE: ${dronePlayer.ship.plasma}/${dronePlayer.ship.maxPlasma}`;
+            ui.hudDrone.style.color = '#00f5ff';
+          }
+        } else {
+          ui.hudDrone.style.display = 'none';
+        }
+
         ui.hudWave.textContent = 'WAVE ' + String(game.wave).padStart(2, '0');
         ui.hudCities.textContent = 'CITIES: ' + game.cities.filter((c) => c.state > 0).length;
       }
@@ -1520,7 +1658,6 @@
       }
 
       function spawnScrap(x, y, count = 1, forceSpread = false) {
-        if (!anyTruckInSquad()) return;
         for (let i = 0; i < count; i++) {
           if (game.scrapCells.length >= 28) break;
           const spread = forceSpread ? 110 : 28;
@@ -1530,7 +1667,7 @@
             vx: (Math.random() - 0.5) * (forceSpread ? 140 : 45) * game.scale,
             vy: (25 + Math.random() * 30) * game.scale,
             grounded: false,
-            life: 13.0,
+            life: 14.0,
             pulse: Math.random() * Math.PI * 2
           });
         }
@@ -1704,7 +1841,7 @@
               a.x + Math.cos(ang) * 8 * game.scale,
               a.y + Math.sin(ang) * 8 * game.scale,
               nvx, nvy,
-              0.16 // 160ms invulnerability grace period
+              0.16
             );
           });
         } else {
@@ -1712,7 +1849,6 @@
         }
       }
 
-      // Rare High-Value Comet
       function spawnComet() {
         const fromLeft = Math.random() < 0.5;
         const speed = (235 + Math.random() * 35) * game.scale;
@@ -1735,7 +1871,7 @@
 
         cm.hp -= dmg;
         cm.hitFlash = 0.22;
-        cm.hitGrace = 0.24; // Prevents a single lingering flak cloud from draining all 3 HP instantly
+        cm.hitGrace = 0.24;
 
         if (cm.hp > 0) {
           audio.playCometHit();
@@ -1744,7 +1880,6 @@
           return;
         }
 
-        // COMET DESTROYED — BIG HARVEST PAYOUT!
         const cx = cm.x;
         const cy = cm.y;
         game.comet = null;
@@ -1756,7 +1891,6 @@
         spawnParticles(cx, cy, '#ffffff', 24, 210);
         spawnParticles(cx, cy, '#ffd700', 22, 190);
 
-        // 1) +6 missiles to every standing silo
         for (const s of game.silos) {
           if (s.alive) {
             s.ammo = Math.min(s.maxAmmo + 6, s.ammo + 6);
@@ -1765,10 +1899,8 @@
           }
         }
 
-        // 2) Shower of 6 glowing Scrap cells
         spawnScrap(cx, cy, 6, true);
 
-        // 3) +500 bonus points
         if (scorerIdx !== null && scorerIdx !== undefined) {
           awardPoints(scorerIdx, 500);
         } else if (game.players.length > 0) {
@@ -1851,10 +1983,10 @@
         }
 
         for (const p of game.players) {
-          if ((p.role === 'TRUCK' || p.role === 'SOLO_GROUND') && p.truck.alive && p.truck.invulnTimer <= 0 &&
+          if ((p.role === 'TRUCK' || p.autoTruck) && p.truck.alive && p.truck.invulnTimer <= 0 &&
               Math.abs(p.truck.x - x) <= hitRange) {
             hitSomething = true;
-            destroyPlayerTruck(p, `${p.label} TRUCK HIT!`);
+            destroyPlayerTruck(p, p.autoTruck ? 'AI TRUCK HIT!' : `${p.label} TRUCK HIT!`);
           }
         }
 
@@ -1947,10 +2079,10 @@
         }
 
         for (const p of game.players) {
-          if ((p.role === 'TRUCK' || p.role === 'SOLO_GROUND') && p.truck.alive && p.truck.invulnTimer <= 0 &&
+          if ((p.role === 'TRUCK' || p.autoTruck) && p.truck.alive && p.truck.invulnTimer <= 0 &&
               Math.abs(p.truck.x - x) <= hitRange) {
             impacted = true;
-            destroyPlayerTruck(p, `${p.label} CRUSHED!`);
+            destroyPlayerTruck(p, p.autoTruck ? 'AI TRUCK CRUSHED!' : `${p.label} CRUSHED!`);
           }
         }
 
@@ -1963,13 +2095,13 @@
       }
 
       // =========================================================================
-      // 10. MULTI-TRUCK ENGINEER LOGIC & 2X CO-OP WELDING
+      // 10. ENGINEER TRUCK LOGIC (MANUAL + 1P AUTOMATED AI REPAIR)
       // =========================================================================
       function destroyPlayerTruck(player, msg) {
         const t = player.truck;
         if (!t.alive) return;
         t.alive = false;
-        t.respawnTimer = 5.0;
+        t.respawnTimer = 5.5;
         t.welding = false;
         t.weldType = null;
         t.weldTarget = null;
@@ -2059,21 +2191,98 @@
           pts = 120;
         }
 
-        // Award points and rumble to every participating welder
         for (const wPlayer of welders) {
           awardPoints(wPlayer.index, pts);
-          input.rumble(wPlayer.index, 120, 0.3, 0.45);
+          if (!wPlayer.autoTruck) input.rumble(wPlayer.index, 120, 0.3, 0.45);
         }
         updateHUD();
       }
 
+      function updateAutoTruckAI(p, dt) {
+        const t = p.truck;
+        const speed = 195 * game.scale;
+        let goalX = null;
+        let desiredActionType = null;
+
+        let nearestScrap = null;
+        let bestScrapDist = Infinity;
+        for (const sc of game.scrapCells) {
+          if (sc.grounded || sc.y > game.groundY - 90 * game.scale) {
+            const d = Math.abs(sc.x - t.x);
+            if (d < bestScrapDist) {
+              bestScrapDist = d;
+              nearestScrap = sc;
+            }
+          }
+        }
+
+        if (nearestScrap && (bestScrapDist < 220 * game.scale || game.scrap < 2)) {
+          goalX = nearestScrap.x;
+        } else {
+          const candidates = [];
+          for (const s of game.silos) {
+            if (!s.alive && game.scrap >= 3) candidates.push({ x: s.x, prio: 1, act: 'REPAIR_SILO' });
+            else if (s.alive && s.ammo <= 3 && game.scrap >= 1) candidates.push({ x: s.x, prio: 3, act: 'RELOAD_SILO' });
+          }
+          for (const c of game.cities) {
+            if (c.state === 1 && game.scrap >= 2) candidates.push({ x: c.x, prio: 2, act: 'REPAIR_CITY' });
+            else if (c.state >= 1 && !c.shield && game.scrap >= 2) candidates.push({ x: c.x, prio: 4, act: 'SHIELD' });
+            else if (c.state === 0 && game.scrap >= 4) candidates.push({ x: c.x, prio: 5, act: 'REBUILD_CITY' });
+          }
+
+          if (candidates.length > 0) {
+            candidates.sort((a, b) => (a.prio - b.prio) || (Math.abs(a.x - t.x) - Math.abs(b.x - t.x)));
+            goalX = candidates[0].x;
+            desiredActionType = candidates[0].act;
+          } else if (nearestScrap) {
+            goalX = nearestScrap.x;
+          }
+        }
+
+        if (goalX !== null && Math.abs(goalX - t.x) > 14 * game.scale) {
+          t.welding = false;
+          t.weldType = null;
+          t.weldTarget = null;
+          const dir = Math.sign(goalX - t.x);
+          t.x = clamp(t.x + dir * speed * dt, 26 * game.scale, game.width - 26 * game.scale);
+          t.facing = dir;
+        } else {
+          const ctxAct = getTruckContextAction(t.x);
+          let activeAction = null;
+          if (desiredActionType === 'SHIELD' && ctxAct.shieldAction && game.scrap >= ctxAct.shieldAction.cost) {
+            activeAction = ctxAct.shieldAction;
+          } else if (ctxAct.weldAction && game.scrap >= ctxAct.weldAction.cost) {
+            activeAction = ctxAct.weldAction;
+          } else if (ctxAct.shieldAction && game.scrap >= ctxAct.shieldAction.cost) {
+            activeAction = ctxAct.shieldAction;
+          }
+
+          if (activeAction) {
+            t.welding = true;
+            t.weldType = activeAction.type;
+            t.weldTarget = activeAction.target;
+            const ww = activeAction.target.weldWork;
+            if (ww.type !== activeAction.type) {
+              ww.type = activeAction.type;
+              ww.progress = 0;
+              ww.duration = activeAction.duration * 1.15;
+              ww.cost = activeAction.cost;
+            }
+            ww.welders.push(p);
+          } else {
+            t.welding = false;
+            t.weldType = null;
+            t.weldTarget = null;
+          }
+        }
+      }
+
       function updateAllTrucks(dt) {
-        // Clear per-frame welder lists on all structures
         for (const s of game.silos) s.weldWork.welders = [];
         for (const c of game.cities) c.weldWork.welders = [];
 
         for (const p of game.players) {
-          if (p.role !== 'TRUCK' && p.role !== 'SOLO_GROUND') continue;
+          if (p.role !== 'TRUCK' && !p.autoTruck) continue;
           const t = p.truck;
 
           if (!t.alive) {
@@ -2082,7 +2291,11 @@
               t.alive = true;
               t.x = game.width * (0.42 + p.index * 0.08);
               t.invulnTimer = 2.0;
-              addFloatingText(t.x, game.groundY - 38 * game.scale, `${p.label} TRUCK READY`, p.color, 1.0);
+              addFloatingText(
+                t.x, game.groundY - 38 * game.scale,
+                p.autoTruck ? 'AI ENGINEER ONLINE' : `${p.label} TRUCK READY`,
+                p.color, 1.0
+              );
             }
             continue;
           }
@@ -2091,11 +2304,8 @@
           if (t.boostTimer > 0) t.boostTimer = Math.max(0, t.boostTimer - dt);
           if (t.boostCooldown > 0) t.boostCooldown = Math.max(0, t.boostCooldown - dt);
 
-          const isControlled = p.role === 'TRUCK' || (p.role === 'SOLO_GROUND' && p.soloActiveUnit === 'TRUCK');
-          if (!isControlled) {
-            t.welding = false;
-            t.weldType = null;
-            t.weldTarget = null;
+          if (p.autoTruck) {
+            updateAutoTruckAI(p, dt);
             continue;
           }
 
@@ -2104,7 +2314,6 @@
           if (input.isButtonDown(padIdx, 14)) moveX = -1;
           if (input.isButtonDown(padIdx, 15)) moveX = 1;
 
-          // Keyboard fallbacks for P1 and P2
           let holdWeld = input.isButtonDown(padIdx, 7) || input.isButtonDown(padIdx, 0);
           let holdShield = input.isButtonDown(padIdx, 2) || input.isButtonDown(padIdx, 5);
           let triggerBoost = input.wasButtonJustPressed(padIdx, 1) || input.wasButtonJustPressed(padIdx, 6);
@@ -2164,7 +2373,6 @@
           }
         }
 
-        // Advance shared structure welding (2x speed when 2+ trucks weld same target!)
         const allStructures = [...game.silos, ...game.cities];
         for (const st of allStructures) {
           const ww = st.weldWork;
@@ -2192,19 +2400,204 @@
       }
 
       // =========================================================================
-      // 11. MULTI-SHIP AIR SUPPORT (ASTEROIDS & DEFENDER)
+      // 11. AIR SUPPORT SHIP & 1P AUTONOMOUS DRONE (LIMITED AMMO + SILO LANDING RELOAD)
       // =========================================================================
       function destroyPlayerShip(player, msg) {
         const sh = player.ship;
         if (!sh.alive) return;
         sh.alive = false;
-        sh.respawnTimer = 5.0;
+        sh.respawnTimer = 8.0;
         sh.shieldTimer = 0;
+        sh.reloadProgress = 0;
+        sh.reloadingSilo = null;
         audio.playCityDestroy();
         spawnParticles(sh.x, sh.y, player.color, 28, 220);
         addShake(0.32, 8 * game.scale);
         addFloatingText(sh.x, sh.y - 16 * game.scale, msg, '#ff2a85', 1.2);
-        input.rumble(player.index, 280, 0.65, 0.85);
+        if (!player.autoDrone) input.rumble(player.index, 280, 0.65, 0.85);
+        updateHUD();
+      }
+
+      function fireShipPlasmaBolt(player, angle) {
+        const sh = player.ship;
+        if (sh.plasma <= 0) {
+          audio.playEmpty();
+          return false;
+        }
+        sh.plasma--;
+        sh.fireCooldown = SHIP_SHOT_COOLDOWN;
+        const bSpd = 610 * game.scale;
+        game.shipShots.push({
+          x: sh.x + Math.cos(angle) * 14 * game.scale,
+          y: sh.y + Math.sin(angle) * 14 * game.scale,
+          vx: Math.cos(angle) * bSpd + sh.vx * 0.2,
+          vy: Math.sin(angle) * bSpd + sh.vy * 0.2,
+          life: 0.9,
+          ownerIdx: player.index,
+          color: player.color
+        });
+        audio.playPlasma();
+        if (sh.plasma === 0) {
+          addFloatingText(sh.x, sh.y - 24 * game.scale, 'PLASMA EMPTY! LAND ON SILO', '#ffb800', 1.1);
+        }
+        updateHUD();
+        return true;
+      }
+
+      function processSiloLandingReload(player, dt) {
+        const sh = player.ship;
+        const padHeight = game.groundY - 22 * game.scale;
+        const padTolX = 28 * game.scale;
+        const padTolY = 18 * game.scale;
+
+        let dockedSilo = null;
+        for (const s of game.silos) {
+          if (s.alive && Math.abs(sh.x - s.x) <= padTolX && Math.abs(sh.y - padHeight) <= padTolY) {
+            dockedSilo = s;
+            break;
+          }
+        }
+
+        if (dockedSilo && sh.plasma < sh.maxPlasma) {
+          sh.reloadingSilo = dockedSilo;
+          sh.vx *= 0.82;
+          sh.vy *= 0.82;
+          sh.reloadProgress += dt;
+          audio.playReloadTick(game.timeSec);
+
+          if (Math.random() < 0.35) {
+            spawnParticles(dockedSilo.x, game.groundY - 18 * game.scale, '#00f5ff', 1, 80);
+          }
+
+          if (sh.reloadProgress >= SHIP_RELOAD_TIME) {
+            sh.plasma = sh.maxPlasma;
+            sh.reloadProgress = 0;
+            sh.reloadingSilo = null;
+            sh.aiState = 'PATROL';
+            audio.playRepairComplete();
+            spawnParticles(sh.x, sh.y, '#39ff14', 16, 140);
+            addFloatingText(sh.x, sh.y - 26 * game.scale, 'PLASMA CHARGED (10/10)', '#39ff14', 1.0);
+            updateHUD();
+          }
+        } else {
+          sh.reloadingSilo = null;
+          if (!dockedSilo && sh.reloadProgress > 0) {
+            sh.reloadProgress = Math.max(0, sh.reloadProgress - dt * 0.5);
+          }
+        }
+      }
+
+      function updateAutoDroneAI(player, dt) {
+        const sh = player.ship;
+        const s = game.scale;
+
+        if (sh.plasma <= 0) {
+          sh.aiState = 'RELOAD';
+        }
+
+        if (sh.aiState === 'RELOAD') {
+          let targetSilo = null;
+          let bestDist = Infinity;
+          for (const silo of game.silos) {
+            if (silo.alive) {
+              const d = Math.abs(silo.x - sh.x);
+              if (d < bestDist) {
+                bestDist = d;
+                targetSilo = silo;
+              }
+            }
+          }
+
+          if (targetSilo) {
+            const padX = targetSilo.x;
+            const padY = game.groundY - 22 * s;
+            const dx = padX - sh.x;
+            const dy = padY - sh.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > 10 * s) {
+              const approachSpd = Math.min(240 * s, dist * 3.2);
+              sh.vx = (dx / dist) * approachSpd;
+              sh.vy = (dy / dist) * approachSpd;
+              sh.x += sh.vx * dt;
+              sh.y += sh.vy * dt;
+              sh.angle = Math.atan2(sh.vy, sh.vx);
+              sh.thrusting = true;
+            } else {
+              sh.x = padX;
+              sh.y = padY;
+              sh.vx = 0;
+              sh.vy = 0;
+              sh.angle = -Math.PI / 2;
+              sh.thrusting = false;
+            }
+          } else {
+            sh.vx = Math.sin(game.timeSec * 1.4) * 140 * s;
+            sh.vy = (game.height * 0.25 - sh.y) * 1.5;
+            sh.x = clamp(sh.x + sh.vx * dt, 30 * s, game.width - 30 * s);
+            sh.y += sh.vy * dt;
+          }
+          return;
+        }
+
+        let target = null;
+        let bestScore = Infinity;
+
+        if (game.comet) {
+          target = { x: game.comet.x, y: game.comet.y, vx: game.comet.vx, vy: game.comet.vy };
+          bestScore = 0;
+        }
+        if (!target) {
+          for (const u of game.saucers) {
+            const d = Math.hypot(u.x - sh.x, u.y - sh.y);
+            if (d < bestScore) { bestScore = d; target = u; }
+          }
+        }
+        if (!target) {
+          for (const m of game.enemyMissiles) {
+            if (m.y > game.height * 0.14 && m.y < game.groundY - 90 * s) {
+              const d = Math.hypot(m.x - sh.x, m.y - sh.y);
+              if (d < bestScore) { bestScore = d; target = m; }
+            }
+          }
+        }
+        if (!target) {
+          for (const a of game.asteroids) {
+            if (a.graceTimer <= 0 && a.y < game.groundY - 80 * s) {
+              const d = Math.hypot(a.x - sh.x, a.y - sh.y);
+              if (d < bestScore) { bestScore = d; target = a; }
+            }
+          }
+        }
+
+        const patrolY = game.height * 0.26;
+        if (target) {
+          const desiredX = clamp(target.x + (sh.x < target.x ? -95 * s : 95 * s), 50 * s, game.width - 50 * s);
+          const desiredY = clamp(Math.min(target.y - 35 * s, game.groundY - 140 * s), 65 * s, game.groundY - 120 * s);
+          sh.vx = clamp((desiredX - sh.x) * 2.2, -230 * s, 230 * s);
+          sh.vy = clamp((desiredY - sh.y) * 2.2, -190 * s, 190 * s);
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.thrusting = Math.hypot(sh.vx, sh.vy) > 40 * s;
+
+          const leadX = target.x + (target.vx || 0) * 0.22;
+          const leadY = target.y + (target.vy || 0) * 0.22;
+          const aimAng = Math.atan2(leadY - sh.y, leadX - sh.x);
+          sh.angle = aimAng;
+
+          if (sh.fireCooldown <= 0 && Math.hypot(leadX - sh.x, leadY - sh.y) < 380 * s) {
+            fireShipPlasmaBolt(player, aimAng);
+            sh.fireCooldown = 0.58;
+          }
+        } else {
+          const patrolX = game.width * (0.5 + 0.34 * Math.sin(game.timeSec * 0.85));
+          sh.vx = (patrolX - sh.x) * 1.6;
+          sh.vy = (patrolY - sh.y) * 2.0;
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.angle = Math.atan2(sh.vy, sh.vx || 1);
+          sh.thrusting = true;
+        }
       }
 
       function updateAirShip(player, dt) {
@@ -2216,11 +2609,20 @@
           if (sh.respawnTimer <= 0) {
             sh.alive = true;
             sh.x = game.width * (0.28 + padIdx * 0.14);
-            sh.y = game.height * 0.32;
+            sh.y = game.height * 0.30;
             sh.vx = 0;
             sh.vy = 0;
+            sh.plasma = sh.maxPlasma;
+            sh.reloadProgress = 0;
+            sh.reloadingSilo = null;
+            sh.aiState = 'PATROL';
             sh.invulnTimer = 2.0;
-            addFloatingText(sh.x, sh.y - 20 * game.scale, `${player.label} ONLINE`, player.color, 1.0);
+            addFloatingText(
+              sh.x, sh.y - 20 * game.scale,
+              player.autoDrone ? 'DRONE REBUILT (10/10)' : `${player.label} ONLINE`,
+              player.color, 1.0
+            );
+            updateHUD();
           }
           return;
         }
@@ -2231,7 +2633,12 @@
         if (sh.fireCooldown > 0) sh.fireCooldown = Math.max(0, sh.fireCooldown - dt);
         if (sh.specialCooldown > 0) sh.specialCooldown = Math.max(0, sh.specialCooldown - dt);
 
-        // In 1P Hybrid mode, Y (3) or E swaps Asteroids <-> Defender
+        if (player.autoDrone) {
+          updateAutoDroneAI(player, dt);
+          processSiloLandingReload(player, dt);
+          return;
+        }
+
         if (player.role === 'HYBRID' && (input.wasButtonJustPressed(padIdx, 3) || input.wasKeyJustPressed('KeyE'))) {
           sh.type = sh.type === 'ASTEROIDS' ? 'DEFENDER' : 'ASTEROIDS';
           sh.vx *= 0.35;
@@ -2243,12 +2650,11 @@
 
         let ax = input.getAxis(padIdx, 0);
         let ay = input.getAxis(padIdx, 1);
-        let thrustBtn = player.role !== 'HYBRID' && input.isButtonDown(padIdx, 7); // RT
+        let thrustBtn = player.role !== 'HYBRID' && input.isButtonDown(padIdx, 7);
         let fireBtn = input.isButtonDown(padIdx, 0) || (player.role === 'HYBRID' ? input.isButtonDown(padIdx, 4) : input.isButtonDown(padIdx, 5));
-        let hyperBtn = input.wasButtonJustPressed(padIdx, 2); // X
-        let bBtn = input.wasButtonJustPressed(padIdx, 1); // B
+        let hyperBtn = input.wasButtonJustPressed(padIdx, 2);
+        let bBtn = input.wasButtonJustPressed(padIdx, 1);
 
-        // Keyboard fallbacks for P1 & P2
         if (padIdx === 0) {
           if (input.isKeyDown('KeyA')) ax = -1;
           if (input.isKeyDown('KeyD')) ax = 1;
@@ -2270,10 +2676,10 @@
         sh.thrusting = false;
 
         if (sh.type === 'ASTEROIDS') {
-          if (Math.abs(ax) > 0.05) sh.angle += ax * 4.4 * dt;
+          if (Math.abs(ax) > 0.05) sh.angle += ax * 4.2 * dt;
           if (thrustBtn || ay < -0.25 || input.isButtonDown(padIdx, 6)) {
             sh.thrusting = true;
-            const accel = 420 * game.scale;
+            const accel = 390 * game.scale;
             sh.vx += Math.cos(sh.angle) * accel * dt;
             sh.vy += Math.sin(sh.angle) * accel * dt;
             if (Math.random() < 0.45) {
@@ -2284,9 +2690,9 @@
               );
             }
           }
-          sh.vx *= Math.pow(0.985, dt * 60);
-          sh.vy *= Math.pow(0.985, dt * 60);
-          const maxSpd = 345 * game.scale;
+          sh.vx *= Math.pow(0.982, dt * 60);
+          sh.vy *= Math.pow(0.982, dt * 60);
+          const maxSpd = 320 * game.scale;
           const curSpd = Math.hypot(sh.vx, sh.vy);
           if (curSpd > maxSpd) {
             sh.vx = (sh.vx / curSpd) * maxSpd;
@@ -2295,44 +2701,38 @@
           sh.x += sh.vx * dt;
           sh.y += sh.vy * dt;
         } else {
-          // DEFENDER: snappy strafing + RT boost
-          const boostMult = thrustBtn || (padIdx === 1 && input.isKeyDown('ShiftRight')) ? 1.6 : 1.0;
-          sh.vx = ax * 380 * boostMult * game.scale;
-          sh.vy = ay * 270 * game.scale;
+          const boostMult = thrustBtn || (padIdx === 1 && input.isKeyDown('ShiftRight')) ? 1.5 : 1.0;
+          sh.vx = ax * 340 * boostMult * game.scale;
+          sh.vy = ay * 250 * game.scale;
           if (Math.abs(ax) > 0.1) sh.facing = ax > 0 ? 1 : -1;
           sh.thrusting = Math.abs(ax) > 0.2;
           sh.x += sh.vx * dt;
           sh.y += sh.vy * dt;
         }
 
-        // Wrap horizontally, clamp vertically
         if (sh.x < 12) sh.x = game.width - 14;
         if (sh.x > game.width - 12) sh.x = 14;
-        sh.y = clamp(sh.y, 52 * game.scale, game.groundY - 46 * game.scale);
+        sh.y = clamp(sh.y, 52 * game.scale, game.groundY - 22 * game.scale);
 
-        // Primary Weapons
+        processSiloLandingReload(player, dt);
+
         if (fireBtn && sh.fireCooldown <= 0) {
-          if (sh.type === 'ASTEROIDS') {
-            sh.fireCooldown = 0.18;
-            const bSpd = 660 * game.scale;
-            game.shipShots.push({
-              x: sh.x + Math.cos(sh.angle) * 14 * game.scale,
-              y: sh.y + Math.sin(sh.angle) * 14 * game.scale,
-              vx: Math.cos(sh.angle) * bSpd + sh.vx * 0.25,
-              vy: Math.sin(sh.angle) * bSpd + sh.vy * 0.25,
-              life: 0.95,
-              ownerIdx: player.index,
-              color: player.color
-            });
-            audio.playPlasma();
+          if (sh.plasma <= 0) {
+            sh.fireCooldown = 0.35;
+            audio.playEmpty();
+            addFloatingText(sh.x, sh.y - 22 * game.scale, 'LAND ON SILO TO RELOAD!', '#ffb800', 0.85);
+          } else if (sh.type === 'ASTEROIDS') {
+            fireShipPlasmaBolt(player, sh.angle);
           } else {
-            sh.fireCooldown = 0.24;
-            const len = 350 * game.scale;
+            sh.plasma--;
+            sh.fireCooldown = 0.34;
+            const len = 320 * game.scale;
             const x1 = sh.x + sh.facing * 14 * game.scale;
             const x2 = x1 + sh.facing * len;
             const y = sh.y;
             game.defenderBeams.push({ x1, x2, y, life: 0.14, maxLife: 0.14 });
             audio.playDefenderLaser();
+            updateHUD();
 
             const minX = Math.min(x1, x2);
             const maxX = Math.max(x1, x2);
@@ -2360,10 +2760,9 @@
           }
         }
 
-        // Special Abilities
         if (sh.type === 'ASTEROIDS') {
           if (hyperBtn && sh.specialCooldown <= 0) {
-            sh.specialCooldown = 2.4;
+            sh.specialCooldown = 2.8;
             spawnParticles(sh.x, sh.y, player.color, 14, 160);
             sh.x = 60 + Math.random() * (game.width - 120);
             sh.y = 70 + Math.random() * (game.groundY - 170);
@@ -2375,16 +2774,15 @@
             addFloatingText(sh.x, sh.y - 18 * game.scale, 'HYPERSPACE!', player.color, 0.85);
           }
           if (bBtn && sh.shieldCooldown <= 0) {
-            sh.shieldTimer = 2.6;
-            sh.shieldCooldown = 8.0;
+            sh.shieldTimer = 2.4;
+            sh.shieldCooldown = 9.0;
             audio.playShipShield();
             addFloatingText(sh.x, sh.y - 18 * game.scale, 'SHIELD UP!', '#00f5ff', 0.8);
           }
         } else {
-          // Defender Smart Bomb (B)
           if (bBtn && sh.smartBombs > 0 && sh.specialCooldown <= 0) {
             sh.smartBombs--;
-            sh.specialCooldown = 1.2;
+            sh.specialCooldown = 1.4;
             audio.playSmartBomb();
             addShake(0.45, 11 * game.scale);
             input.rumble(padIdx, 300, 0.7, 0.9);
@@ -2399,14 +2797,238 @@
       }
 
       // =========================================================================
-      // 12. MAIN UPDATE LOOP (LOBBY, PAUSE, GAMEPLAY)
+      // 12. INTER-WAVE TACTICAL BUILD & REPAIR MENU (COMBINATIONS)
+      // =========================================================================
+      function getInterWaveShopOptions() {
+        const damagedCities = game.cities.filter((c) => c.state === 1).length;
+        const rubbleCities = game.cities.filter((c) => c.state === 0).length;
+        const livingCities = game.cities.filter((c) => c.state > 0).length;
+        const unshieldedCities = game.cities.filter((c) => c.state > 0 && !c.shield).length;
+
+        const cityCost = damagedCities > 0 ? 2 : (rubbleCities > 0 ? 4 : 2);
+        const canRepairCity = damagedCities > 0 || rubbleCities > 0;
+        const cityStatus = damagedCities > 0
+          ? `${damagedCities} damaged city ready for repair (+1 stage)`
+          : rubbleCities > 0
+            ? `${rubbleCities} destroyed city site ready to rebuild`
+            : 'All 6 cities intact!';
+
+        const canShieldCity = unshieldedCities > 0;
+        const shieldStatus = canShieldCity
+          ? `${unshieldedCities} of ${livingCities} standing cities unshielded`
+          : livingCities === 0 ? 'No standing cities' : 'All standing cities shielded!';
+
+        const totalAmmo = game.silos.reduce((sum, s) => sum + (s.alive ? s.ammo : 0), 0);
+        const maxTotalAmmo = game.silos.length * 10;
+        const canRestockMissiles = totalAmmo < maxTotalAmmo;
+        const missileStatus = `Current silo reserves: ${totalAmmo} / ${maxTotalAmmo} missiles`;
+
+        const shipPlayers = game.players.filter((p) =>
+          p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID' || p.autoDrone
+        );
+        const downedShip = shipPlayers.find((p) => !p.ship.alive);
+        const lowPlasmaShip = shipPlayers.find((p) => p.ship.alive && p.ship.plasma < p.ship.maxPlasma);
+
+        const canRepairShip = shipPlayers.length > 0 && !!downedShip;
+        const shipRepairStatus = shipPlayers.length === 0
+          ? 'No active air unit in current mission mode'
+          : downedShip
+            ? `${downedShip.autoDrone ? 'Defense Drone' : downedShip.label + ' Ship'} offline — rebuild now`
+            : 'Air unit operational';
+
+        const canRechargePlasma = shipPlayers.length > 0 && !!lowPlasmaShip;
+        const plasmaStatus = shipPlayers.length === 0
+          ? 'No active air unit in current mission mode'
+          : lowPlasmaShip
+            ? `Current plasma: ${lowPlasmaShip.ship.plasma}/${lowPlasmaShip.ship.maxPlasma} shots`
+            : `Full plasma charge (${SHIP_MAX_PLASMA}/${SHIP_MAX_PLASMA} shots)`;
+
+        return [
+          {
+            id: 'CITY',
+            title: damagedCities > 0 ? 'REPAIR DAMAGED CITY (+1 STAGE)' : 'REBUILD DESTROYED CITY',
+            status: cityStatus,
+            cost: cityCost,
+            enabled: canRepairCity && game.scrap >= cityCost
+          },
+          {
+            id: 'FORCEFIELD',
+            title: 'DEPLOY CITY FORCEFIELD (+1 DOME)',
+            status: shieldStatus,
+            cost: 2,
+            enabled: canShieldCity && game.scrap >= 2
+          },
+          {
+            id: 'MISSILES',
+            title: 'RESTOCK SILO MISSILES (+10 SPREAD)',
+            status: missileStatus,
+            cost: 2,
+            enabled: canRestockMissiles && game.scrap >= 2
+          },
+          {
+            id: 'SHIP_REPAIR',
+            title: 'REBUILD / REPAIR AIRCRAFT',
+            status: shipRepairStatus,
+            cost: 3,
+            enabled: canRepairShip && game.scrap >= 3
+          },
+          {
+            id: 'SHIP_PLASMA',
+            title: 'RECHARGE SHIP PLASMA (+10 SHOTS)',
+            status: plasmaStatus,
+            cost: 1,
+            enabled: canRechargePlasma && game.scrap >= 1
+          }
+        ];
+      }
+
+      function purchaseShopOption(optionId) {
+        const opts = getInterWaveShopOptions();
+        const opt = opts.find((o) => o.id === optionId);
+        if (!opt || !opt.enabled || game.scrap < opt.cost) {
+          audio.playEmpty();
+          return;
+        }
+
+        game.scrap -= opt.cost;
+
+        if (optionId === 'CITY') {
+          const dmg = game.cities.find((c) => c.state === 1);
+          if (dmg) {
+            dmg.state = 2;
+          } else {
+            const rub = game.cities.find((c) => c.state === 0);
+            if (rub) rub.state = 1;
+          }
+          audio.playRepairComplete();
+        } else if (optionId === 'FORCEFIELD') {
+          const targetCity = game.cities.find((c) => c.state > 0 && !c.shield);
+          if (targetCity) {
+            targetCity.shield = true;
+            targetCity.shieldFlash = 0.6;
+          }
+          audio.playShieldDeploy();
+        } else if (optionId === 'MISSILES') {
+          let toAdd = 10;
+          while (toAdd > 0) {
+            let addedAny = false;
+            for (const s of game.silos) {
+              if (toAdd > 0 && s.alive && s.ammo < s.maxAmmo) {
+                s.ammo++;
+                toAdd--;
+                addedAny = true;
+              }
+            }
+            if (!addedAny) break;
+          }
+          audio.playRepairComplete();
+        } else if (optionId === 'SHIP_REPAIR') {
+          const shipPlayer = game.players.find((p) =>
+            (p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID' || p.autoDrone) && !p.ship.alive
+          );
+          if (shipPlayer) {
+            shipPlayer.ship.alive = true;
+            shipPlayer.ship.respawnTimer = 0;
+            shipPlayer.ship.plasma = shipPlayer.ship.maxPlasma;
+            shipPlayer.ship.reloadProgress = 0;
+            shipPlayer.ship.reloadingSilo = null;
+            shipPlayer.ship.aiState = 'PATROL';
+            shipPlayer.ship.x = game.width * 0.5;
+            shipPlayer.ship.y = game.height * 0.28;
+          }
+          audio.playRepairComplete();
+        } else if (optionId === 'SHIP_PLASMA') {
+          const shipPlayer = game.players.find((p) =>
+            (p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID' || p.autoDrone) &&
+            p.ship.alive && p.ship.plasma < p.ship.maxPlasma
+          );
+          if (shipPlayer) {
+            shipPlayer.ship.plasma = shipPlayer.ship.maxPlasma;
+            shipPlayer.ship.reloadProgress = 0;
+            shipPlayer.ship.reloadingSilo = null;
+            shipPlayer.ship.aiState = 'PATROL';
+          }
+          audio.playRepairComplete();
+        }
+
+        updateHUD();
+        renderInterWaveShop();
+      }
+
+      function renderInterWaveShop() {
+        const opts = getInterWaveShopOptions();
+        ui.shopScrapDisplay.textContent = `AVAILABLE SCRAP: ${game.scrap}`;
+        ui.shopItemsContainer.innerHTML = '';
+
+        opts.forEach((opt, idx) => {
+          const row = document.createElement('div');
+          row.className = 'shop-row' +
+            (game.shopFocusIdx === idx ? ' focused' : '') +
+            (!opt.enabled ? ' disabled' : '');
+          row.innerHTML =
+            `<div class="shop-item-main">
+              <div class="shop-item-title">${opt.title}</div>
+              <div class="shop-item-status">${opt.status}</div>
+            </div>
+            <div class="shop-item-cost">${opt.cost} SCRAP</div>`;
+          row.addEventListener('click', () => {
+            audio.unlock();
+            game.shopFocusIdx = idx;
+            purchaseShopOption(opt.id);
+          });
+          ui.shopItemsContainer.appendChild(row);
+        });
+
+        ui.shopLaunchRow.classList.toggle('focused', game.shopFocusIdx === opts.length);
+      }
+
+      function updateInterWaveShopNavigation() {
+        const opts = getInterWaveShopOptions();
+        const totalItems = opts.length + 1;
+
+        const up =
+          input.wasButtonJustPressed(0, 12) || input.wasStickJustMoved(0, 'up') ||
+          input.wasKeyJustPressed('ArrowUp') || input.wasKeyJustPressed('KeyW');
+        const down =
+          input.wasButtonJustPressed(0, 13) || input.wasStickJustMoved(0, 'down') ||
+          input.wasKeyJustPressed('ArrowDown') || input.wasKeyJustPressed('KeyS');
+        const confirmA =
+          input.wasButtonJustPressed(0, 0) || input.wasKeyJustPressed('Enter') || input.wasKeyJustPressed('Space');
+        const startBtn =
+          input.wasButtonJustPressed(0, 9) || input.wasButtonJustPressed(1, 9);
+
+        if (up) {
+          game.shopFocusIdx = (game.shopFocusIdx - 1 + totalItems) % totalItems;
+          audio.playMenuBlip(false);
+          renderInterWaveShop();
+        } else if (down) {
+          game.shopFocusIdx = (game.shopFocusIdx + 1) % totalItems;
+          audio.playMenuBlip(false);
+          renderInterWaveShop();
+        }
+
+        if (startBtn) {
+          startWave(game.wave + 1);
+          return;
+        }
+
+        if (confirmA) {
+          if (game.shopFocusIdx < opts.length) {
+            purchaseShopOption(opts[game.shopFocusIdx].id);
+          } else {
+            startWave(game.wave + 1);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 13. MAIN UPDATE LOOP (LOBBY, PAUSE, GAMEPLAY)
       // =========================================================================
       function updateLobbyNavigation() {
         const totalRows = getLobbyRowCount();
         const ffRowIdx = game.playerCount === 1 ? 2 : game.playerCount + 1;
         const startRowIdx = ffRowIdx + 1;
 
-        // P1 navigation across all rows
         const up =
           input.wasButtonJustPressed(0, 12) || input.wasStickJustMoved(0, 'up') ||
           input.wasKeyJustPressed('ArrowUp') || input.wasKeyJustPressed('KeyW');
@@ -2422,7 +3044,6 @@
         const confirmA = input.wasButtonJustPressed(0, 0) || input.wasKeyJustPressed('Enter') || input.wasKeyJustPressed('Space');
         const startBtn = input.wasButtonJustPressed(0, 9) || input.wasButtonJustPressed(1, 9);
 
-        // Quick 1-4 keyboard shortcuts
         if (input.wasKeyJustPressed('Digit1')) { game.menuFocusRow = 0; setPlayerCount(1); }
         if (input.wasKeyJustPressed('Digit2')) { game.menuFocusRow = 0; setPlayerCount(2); }
         if (input.wasKeyJustPressed('Digit3')) { game.menuFocusRow = 0; setPlayerCount(3); }
@@ -2456,7 +3077,6 @@
           }
         }
 
-        // Independent role cycling for P2, P3, P4 on their own Xbox controllers!
         if (game.playerCount >= 2) {
           for (let p = 1; p < game.playerCount; p++) {
             if (input.wasButtonJustPressed(p, 14) || input.wasStickJustMoved(p, 'left') || input.wasButtonJustPressed(p, 4)) {
@@ -2525,7 +3145,6 @@
       }
 
       function updateGameplay(dt) {
-        // Pause check from any controller or Esc/P
         for (let p = 0; p < 4; p++) {
           if (input.wasButtonJustPressed(p, 9)) {
             enterPause();
@@ -2537,24 +3156,13 @@
           return;
         }
 
-        // 1. Update Commander(s) & 1P Solo Ground Swap
+        // 1. Update Commander(s)
         for (const p of game.players) {
-          if (p.role === 'SOLO_GROUND' && (input.wasButtonJustPressed(p.index, 3) || input.wasKeyJustPressed('Tab'))) {
-            p.soloActiveUnit = p.soloActiveUnit === 'SILO' ? 'TRUCK' : 'SILO';
-            audio.playMenuBlip(true);
-            addFloatingText(
-              p.soloActiveUnit === 'TRUCK' ? p.truck.x : p.crosshair.x,
-              p.soloActiveUnit === 'TRUCK' ? game.groundY - 40 * game.scale : p.crosshair.y - 24 * game.scale,
-              p.soloActiveUnit === 'TRUCK' ? 'TRUCK CONTROL' : 'SILO CONTROL',
-              p.color, 0.9
-            );
-            updateHUD();
-          }
-
           const canAimSilos =
             p.role === 'COMMANDER' ||
             p.role === 'HYBRID' ||
-            (p.role === 'SOLO_GROUND' && p.soloActiveUnit === 'SILO');
+            p.role === 'DRONE_COMMAND' ||
+            p.role === 'CLASSIC';
 
           if (canAimSilos) {
             const stickX = p.role === 'HYBRID' ? input.getAxis(p.index, 2) : input.getAxis(p.index, 0);
@@ -2564,12 +3172,11 @@
               const aimSpd = 530 * game.scale;
               p.crosshair.x = clamp(p.crosshair.x + stickX * aimSpd * dt, 18, game.width - 18);
               p.crosshair.y = clamp(p.crosshair.y + stickY * aimSpd * dt, 44, game.groundY - 28 * game.scale);
-            } else if (p.index === 0 && input.mouse.moved) {
+            } else if (p.index === 0 && input.mouse.moved && !input.pads[0]) {
               p.crosshair.x = clamp(input.mouse.x, 18, game.width - 18);
               p.crosshair.y = clamp(input.mouse.y, 44, game.groundY - 28 * game.scale);
             }
 
-            // Keyboard arrow aiming fallback for P2 Commander
             if (p.index === 1) {
               const kbSpd = 460 * game.scale;
               if (input.isKeyDown('ArrowLeft')) p.crosshair.x = clamp(p.crosshair.x - kbSpd * dt, 18, game.width - 18);
@@ -2582,7 +3189,7 @@
             }
 
             if (p.index === 0) {
-              if (input.mouse.justClicked) fireSilo(p, null);
+              if (input.mouse.justClicked && !input.pads[0]) fireSilo(p, null);
               if (input.wasKeyJustPressed('Digit1')) fireSilo(p, 0);
               if (input.wasKeyJustPressed('Digit2')) fireSilo(p, 1);
               if (input.wasKeyJustPressed('Digit3')) fireSilo(p, 2);
@@ -2633,7 +3240,6 @@
           }
         }
 
-        // Rare Comet Spawner (every 35-45s)
         if (!game.comet && game.cometWarningTimer <= 0) {
           game.cometTimer -= dt;
           if (game.cometTimer <= 0) {
@@ -2646,10 +3252,10 @@
           if (game.cometWarningTimer <= 0) spawnComet();
         }
 
-        // 3. Update Trucks & Air Support Ships
+        // 3. Update Trucks & Air Support Ships / Drone
         updateAllTrucks(dt);
         for (const p of game.players) {
-          if (p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID') {
+          if (p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID' || p.autoDrone) {
             updateAirShip(p, dt);
           }
         }
@@ -2662,7 +3268,6 @@
           cm.x += cm.vx * dt;
           cm.y += cm.vy * dt;
 
-          // Shimmering particle tail
           if (Math.random() < 0.85) {
             game.particles.push({
               x: cm.x - Math.sign(cm.vx) * 10 * game.scale + (Math.random() - 0.5) * 8 * game.scale,
@@ -2681,7 +3286,7 @@
           }
         }
 
-        // 5. Player Interceptors (2-way collision with asteroids + direct comet hit)
+        // 5. Player Interceptors
         for (let i = game.interceptors.length - 1; i >= 0; i--) {
           const p = game.interceptors[i];
           const step = Math.hypot(p.vx * dt, p.vy * dt);
@@ -2749,18 +3354,17 @@
             hitComet(f.ownerIdx, 1);
           }
 
-          // Friendly Fire checks against all player ships and trucks
           if (game.friendlyFire) {
             for (const p of game.players) {
-              if ((p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID') &&
+              if ((p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID' || p.autoDrone) &&
                   p.ship.alive && p.ship.invulnTimer <= 0 && p.ship.shieldTimer <= 0 &&
                   Math.hypot(p.ship.x - f.x, p.ship.y - f.y) <= f.radius + 10 * game.scale) {
-                destroyPlayerShip(p, `${p.label} FRIENDLY FIRE!`);
+                destroyPlayerShip(p, p.autoDrone ? 'DRONE FRIENDLY FIRE!' : `${p.label} FRIENDLY FIRE!`);
               }
-              if ((p.role === 'TRUCK' || p.role === 'SOLO_GROUND') &&
+              if ((p.role === 'TRUCK' || p.autoTruck) &&
                   p.truck.alive && p.truck.invulnTimer <= 0 &&
                   Math.hypot(p.truck.x - f.x, (game.groundY - 10 * game.scale) - f.y) <= f.radius + 12 * game.scale) {
-                destroyPlayerTruck(p, `${p.label} FRIENDLY FIRE!`);
+                destroyPlayerTruck(p, p.autoTruck ? 'TRUCK FRIENDLY FIRE!' : `${p.label} FRIENDLY FIRE!`);
               }
             }
           }
@@ -2817,7 +3421,7 @@
           if (game.defenderBeams[i].life <= 0) game.defenderBeams.splice(i, 1);
         }
 
-        // 8. Enemy Missiles (2-way collision with asteroids + ship collision)
+        // 8. Enemy Missiles
         for (let i = game.enemyMissiles.length - 1; i >= 0; i--) {
           const m = game.enemyMissiles[i];
           m.x += m.vx * dt;
@@ -2847,14 +3451,14 @@
 
           let hitShip = false;
           for (const p of game.players) {
-            if ((p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID') &&
+            if ((p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID' || p.autoDrone) &&
                 p.ship.alive && Math.hypot(m.x - p.ship.x, m.y - p.ship.y) <= 16 * game.scale) {
               game.enemyMissiles.splice(i, 1);
               if (p.ship.shieldTimer > 0) {
                 spawnParticles(m.x, m.y, '#00f5ff', 14, 160);
                 audio.playShieldBreak();
               } else if (p.ship.invulnTimer <= 0) {
-                destroyPlayerShip(p, `${p.label} HIT BY ICBM!`);
+                destroyPlayerShip(p, p.autoDrone ? 'DRONE DESTROYED!' : `${p.label} HIT BY ICBM!`);
               }
               hitShip = true;
               break;
@@ -2897,11 +3501,11 @@
 
           let hitShip = false;
           for (const p of game.players) {
-            if ((p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID') &&
+            if ((p.role === 'ASTEROIDS' || p.role === 'DEFENDER' || p.role === 'HYBRID' || p.autoDrone) &&
                 p.ship.alive && Math.hypot(a.x - p.ship.x, a.y - p.ship.y) <= a.radius * game.scale + 12 * game.scale) {
               hitAsteroid(i, p.ship.shieldTimer > 0 ? p.index : null);
               if (p.ship.shieldTimer <= 0 && p.ship.invulnTimer <= 0) {
-                destroyPlayerShip(p, `${p.label} ASTEROID HIT!`);
+                destroyPlayerShip(p, p.autoDrone ? 'DRONE CRUSHED!' : `${p.label} ASTEROID HIT!`);
               }
               hitShip = true;
               break;
@@ -2915,7 +3519,7 @@
           }
         }
 
-        // 11. Falling Scrap Cells (Shared Team Bank)
+        // 11. Falling Scrap Cells
         for (let i = game.scrapCells.length - 1; i >= 0; i--) {
           const sc = game.scrapCells[i];
           sc.pulse += dt * 7;
@@ -2935,7 +3539,7 @@
 
           let collected = false;
           for (const p of game.players) {
-            if ((p.role === 'TRUCK' || p.role === 'SOLO_GROUND') && p.truck.alive &&
+            if ((p.role === 'TRUCK' || p.autoTruck) && p.truck.alive &&
                 Math.abs(sc.x - p.truck.x) <= 28 * game.scale &&
                 Math.abs(sc.y - (game.groundY - 10 * game.scale)) <= 28 * game.scale) {
               game.scrap++;
@@ -2949,6 +3553,17 @@
             }
           }
           if (collected) continue;
+
+          if (!anyTruckInSquad() && sc.grounded && sc.life <= 11.5) {
+            game.scrap++;
+            audio.playScrapPickup();
+            spawnParticles(sc.x, sc.y, '#ffb800', 6, 90);
+            addFloatingText(sc.x, sc.y - 16 * game.scale, '+1 SALVAGE', '#ffb800', 0.65);
+            game.scrapCells.splice(i, 1);
+            updateHUD();
+            continue;
+          }
+
           if (sc.life <= 0) game.scrapCells.splice(i, 1);
         }
 
@@ -2988,8 +3603,13 @@
 
       function triggerWaveClear() {
         game.state = 'WAVE_CLEAR';
-        game.waveClearTimer = 3.2;
+        game.shopFocusIdx = 0;
         audio.playWaveClear();
+
+        const leftoverCells = game.scrapCells.length;
+        game.scrapCells = [];
+        const waveScrapGain = 2 + leftoverCells;
+        game.scrap += waveScrapGain;
 
         const intact = game.cities.filter((c) => c.state === 2).length;
         const damaged = game.cities.filter((c) => c.state === 1).length;
@@ -3008,7 +3628,9 @@
         ui.waveStats.innerHTML =
           `<div class="stat-card"><div class="k">CITIES BONUS</div><div class="v">+${cityBonus}</div></div>` +
           `<div class="stat-card"><div class="k">ACTIVE SHIELDS</div><div class="v">+${shieldBonus}</div></div>` +
-          `<div class="stat-card"><div class="k">AMMO BONUS</div><div class="v">+${ammoBonus}</div></div>`;
+          `<div class="stat-card"><div class="k">WAVE SCRAP</div><div class="v" style="color:var(--amber);">+${waveScrapGain}</div></div>`;
+
+        renderInterWaveShop();
         ui.waveOverlay.classList.remove('hidden');
       }
 
@@ -3041,7 +3663,7 @@
       }
 
       // =========================================================================
-      // 13. VECTOR NEON RENDERING
+      // 14. VECTOR NEON RENDERING
       // =========================================================================
       function render() {
         const w = game.width;
@@ -3263,7 +3885,7 @@
         const gy = game.groundY;
 
         for (const p of game.players) {
-          if (p.role !== 'TRUCK' && p.role !== 'SOLO_GROUND') continue;
+          if (p.role !== 'TRUCK' && !p.autoTruck) continue;
           const t = p.truck;
 
           if (!t.alive) {
@@ -3271,7 +3893,8 @@
             ctx.fillStyle = p.color;
             ctx.font = `bold ${Math.round(11 * s)}px monospace`;
             ctx.textAlign = 'center';
-            ctx.fillText(`${p.label} TRUCK RESPAWN: ${Math.ceil(t.respawnTimer)}s`, game.width * (0.35 + p.index * 0.1), gy + 36 * s);
+            const lbl = p.autoTruck ? 'AI TRUCK' : `${p.label} TRUCK`;
+            ctx.fillText(`${lbl} RESPAWN: ${Math.ceil(t.respawnTimer)}s`, game.width * (0.35 + p.index * 0.1), gy + 36 * s);
             ctx.restore();
             continue;
           }
@@ -3281,11 +3904,10 @@
           ctx.save();
           ctx.translate(t.x, gy);
 
-          // Player callsign tag above truck
           ctx.fillStyle = p.color;
           ctx.font = `bold ${Math.round(9.5 * s)}px monospace`;
           ctx.textAlign = 'center';
-          ctx.fillText(p.label, 0, -23 * s);
+          ctx.fillText(p.autoTruck ? 'AI' : p.label, 0, -23 * s);
 
           ctx.strokeStyle = t.boostTimer > 0 ? '#ffffff' : p.color;
           ctx.fillStyle = p.color + '33';
@@ -3308,7 +3930,6 @@
           ctx.stroke();
           ctx.restore();
 
-          // Welding arc
           if (t.welding && t.weldTarget) {
             const tx = t.weldTarget.x;
             const ty = gy - 16 * s;
@@ -3323,7 +3944,7 @@
             ctx.lineTo(tx, ty);
             ctx.stroke();
             ctx.restore();
-          } else if (p.role === 'TRUCK' || p.soloActiveUnit === 'TRUCK') {
+          } else if (p.role === 'TRUCK') {
             const { weldAction, shieldAction } = getTruckContextAction(t.x);
             ctx.save();
             ctx.font = `bold ${Math.round(10 * s)}px monospace`;
@@ -3346,7 +3967,7 @@
       function drawAirShips() {
         const s = game.scale;
         for (const p of game.players) {
-          if (p.role !== 'ASTEROIDS' && p.role !== 'DEFENDER' && p.role !== 'HYBRID') continue;
+          if (p.role !== 'ASTEROIDS' && p.role !== 'DEFENDER' && p.role !== 'HYBRID' && !p.autoDrone) continue;
           const sh = p.ship;
           if (!sh.alive) continue;
           if (sh.invulnTimer > 0 && Math.floor(game.timeSec * 12) % 2 === 0) continue;
@@ -3354,13 +3975,25 @@
           ctx.save();
           ctx.translate(sh.x, sh.y);
 
-          // Callsign label
           ctx.fillStyle = p.color;
           ctx.font = `bold ${Math.round(9.5 * s)}px monospace`;
           ctx.textAlign = 'center';
-          ctx.fillText(p.label, 0, -18 * s);
+          const tag = p.autoDrone ? `DRONE [${sh.plasma}]` : `${p.label} [${sh.plasma}]`;
+          ctx.fillText(tag, 0, -20 * s);
 
-          // Temporary shield aura (Asteroids B ability)
+          if (sh.reloadingSilo && sh.reloadProgress > 0) {
+            const pct = clamp(sh.reloadProgress / SHIP_RELOAD_TIME, 0, 1);
+            const bw = 44 * s;
+            const bh = 6 * s;
+            ctx.fillStyle = 'rgba(4, 8, 20, 0.9)';
+            ctx.fillRect(-bw / 2, -33 * s, bw, bh);
+            ctx.fillStyle = '#39ff14';
+            ctx.fillRect(-bw / 2, -33 * s, bw * pct, bh);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(-bw / 2, -33 * s, bw, bh);
+          }
+
           if (sh.shieldTimer > 0) {
             ctx.strokeStyle = '#00f5ff';
             ctx.fillStyle = 'rgba(0, 245, 255, 0.16)';
@@ -3373,7 +4006,24 @@
             ctx.stroke();
           }
 
-          if (sh.type === 'ASTEROIDS') {
+          if (p.autoDrone) {
+            ctx.rotate(sh.angle);
+            ctx.strokeStyle = '#00f5ff';
+            ctx.fillStyle = 'rgba(0, 245, 255, 0.22)';
+            ctx.shadowColor = '#00f5ff';
+            ctx.shadowBlur = 10;
+            ctx.lineWidth = 1.9 * s;
+            ctx.beginPath();
+            ctx.moveTo(13 * s, 0);
+            ctx.lineTo(-4 * s, -11 * s);
+            ctx.lineTo(-11 * s, -5 * s);
+            ctx.lineTo(-7 * s, 0);
+            ctx.lineTo(-11 * s, 5 * s);
+            ctx.lineTo(-4 * s, 11 * s);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else if (sh.type === 'ASTEROIDS') {
             ctx.rotate(sh.angle);
             ctx.strokeStyle = p.color;
             ctx.fillStyle = p.color + '26';
@@ -3530,7 +4180,6 @@
         ctx.save();
         ctx.translate(cm.x, cm.y);
 
-        // Glowing comet tail cone
         const tailLen = 95 * s;
         const grad = ctx.createLinearGradient(0, 0, -dir * tailLen, 0);
         grad.addColorStop(0, 'rgba(180, 255, 255, 0.85)');
@@ -3544,7 +4193,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Icy diamond core
         ctx.fillStyle = cm.hitFlash > 0 ? '#ffffff' : '#aefeff';
         ctx.strokeStyle = '#00f5ff';
         ctx.shadowColor = '#00f5ff';
@@ -3559,7 +4207,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Subtle 3-pip HP bar
         ctx.shadowBlur = 0;
         for (let i = 0; i < cm.maxHp; i++) {
           const px = (i - 1) * 11 * s - 4 * s;
@@ -3634,7 +4281,8 @@
           const active =
             p.role === 'COMMANDER' ||
             p.role === 'HYBRID' ||
-            (p.role === 'SOLO_GROUND' && p.soloActiveUnit === 'SILO');
+            p.role === 'DRONE_COMMAND' ||
+            p.role === 'CLASSIC';
           if (!active) continue;
 
           const { x, y } = p.crosshair;
@@ -3690,7 +4338,7 @@
       }
 
       // =========================================================================
-      // 14. ANIMATION LOOP BOOTSTRAP
+      // 15. ANIMATION LOOP BOOTSTRAP
       // =========================================================================
       let lastTime = 0;
 
@@ -3711,14 +4359,13 @@
           updatePauseNavigation();
         } else if (game.state === 'WAVE_CLEAR') {
           updateParticles(dt);
-          game.waveClearTimer -= dt;
-          ui.waveCountdown.textContent = 'NEXT WAVE IN ' + Math.max(1, Math.ceil(game.waveClearTimer)) + '...';
-          if (game.waveClearTimer <= 0) startWave(game.wave + 1);
+          updateInterWaveShopNavigation();
         } else if (game.state === 'GAME_OVER') {
           updateParticles(dt);
           updateGameOverNavigation();
         }
 
+        syncCursorVisibility();
         render();
         input.endFrame();
         requestAnimationFrame(gameLoop);
